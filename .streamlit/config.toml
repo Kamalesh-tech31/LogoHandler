@@ -1,0 +1,6 @@
+[server]
+# Allow large product photos (value in MB, per file).
+maxUploadSize = 500
+
+[browser]
+gatherUsageStats = false
