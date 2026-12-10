@@ -52,7 +52,7 @@ def relative_box(original: Path, output: Path):
     with Image.open(original) as a, Image.open(output) as b:
         box = ImageChops.difference(a.convert("RGB"), b.convert("RGB")).getbbox()
         w, h = a.size
-    return box[0] / w, box[1] / h, box[2] / w, box[3] / h, (w, h)
+    return box[0] / w, box[1] / w, box[2] / w, (h - box[3]) / w, (w, h)
 
 
 def run(count: int, logo, settings) -> None:
@@ -70,16 +70,16 @@ def run(count: int, logo, settings) -> None:
     print(f"\n{count} images -> {report.total_batches} batch(es): {sizes}; "
           f"success={report.success_count} failed={report.failed_count}")
 
-    # Compare logo width and distance from the right/bottom edge as fractions.
+    # Compare logo width and distance from the right/bottom edge relative to image width.
     widths, rights, bottoms = [], [], []
     for src, res in zip(products, report.results):
-        l, t, r, b, (w, h) = relative_box(src, res.output_path)
+        l, t, r, bottom_over_w, (w, h) = relative_box(src, res.output_path)
         widths.append(r - l)
         rights.append(1 - r)
-        bottoms.append(1 - b)
+        bottoms.append(bottom_over_w)
     for name, values in (("logo width / image width", widths),
                          ("right padding / image width", rights),
-                         ("bottom padding / image height", bottoms)):
+                         ("bottom padding / image width", bottoms)):
         print(f"  {name}: min={min(values):.4f} max={max(values):.4f}")
     # Rounding to whole pixels allows at most ~1.5 px of difference.
     assert max(widths) - min(widths) < 0.003, "logo size is not consistent"

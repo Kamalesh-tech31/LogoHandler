@@ -1,170 +1,170 @@
 # Bulk Product Image Logo Tool
 
-Add one company logo to many product images in a single run. Every image gets the
-same logo at the same relative size and in the same position, so you no longer
-have to edit pictures one by one. Images are processed in batches of 10
-(35 images = 10 + 10 + 10 + 5). Your original files are never changed.
+Add one company logo to a batch of product images in a single run. Every image
+gets the same logo at the same relative size and position, so you no longer
+have to edit pictures one by one. Your original files are never changed.
 
 ## Features
 
-- One logo (PNG with transparency, JPEG or WebP), loaded once and reused for every image.
-- Upload any number of JPG, JPEG, PNG or WebP product images; thumbnails and a
-  "Batch 1 of 4" indicator are shown.
-- Settings: position (top left, top right, bottom left, bottom right, centre),
-  logo size (% of image width), opacity (0-100%), horizontal and vertical padding,
-  optional background box behind the logo.
-- Defaults: bottom right, 15% width, 85% opacity, 3% padding.
-- Live preview on a sample image before processing.
-- Progress bar, current batch, success and failed counts. One bad image never
-  stops the run.
-- Results saved in `output_images/`, plus a ZIP download and a gallery.
-- EXIF rotation fixed, original format kept, original pixel size kept, logo
-  aspect ratio never distorted, LANCZOS resizing.
-- Duplicate file names are handled (`photo.jpg`, `photo_1.jpg`, `photo_2.jpg`).
+- **One company logo** (PNG with transparency, JPEG, or WebP, up to 5 MB),
+  loaded once per session and reused across every image.
+- **Public-hosting safe limits** centralized in
+  [`image_processor/config.py`](image_processor/config.py):
+  - Batch size slider: 5 to 25 images per batch (default 10).
+  - Max image file size: 20 MB (aligned with `.streamlit/config.toml`).
+  - Max image resolution: 40 MP (checked from headers before decoding pixels).
+  - Max logo file size: 5 MB (and up to 40 MP).
+  - Allowed formats: JPG, JPEG, PNG, WebP.
+- **Isolated temporary workspaces**: every browser session writes uploads,
+  previews, outputs, and ZIPs inside its own tagged temporary folder. Clicking
+  **Start next batch** deletes that folder immediately, and stale folders older
+  than a few hours are swept automatically at app startup.
+- **One-batch workflow with memory-safe streaming**:
+  - Uploaded images are shown by count only (no gallery of raw uploads),
+    streamed to the session folder, and immediately released from the uploader.
+  - **Preview first 5** processes only the first 5 images to disk so you can
+    inspect and tweak settings before running the full batch.
+  - **Process batch** processes images one at a time straight to disk, keeping
+    server memory flat.
+  - **Download images** (collapsible, 5 per page, reads bytes only for the
+    visible page) and **Download as ZIP** (built on disk only when you click
+    **Prepare ZIP**).
+- **Consistent placement & anti-clipping**:
+  - Horizontal and vertical edge paddings both use **image width** as their
+    reference, so margins look visually equal on landscape, square, and
+    portrait photos.
+  - If the logo + padding + optional background box would exceed any image edge,
+    the badge automatically shrinks proportionally so it is never cropped, and a
+    notice reports how many images were shrunk.
+- **Quality & metadata preservation**:
+  - Configurable JPEG/WebP quality (default 95) and an **Output as PNG
+    (lossless)** toggle.
+  - EXIF metadata (with orientation applied and tag `0x0112` removed) and ICC
+    colour profiles are preserved across JPEG, WebP, and PNG.
+
+## Quality vs. file size trade-off
+
+- **JPEG / WebP quality (default 95)**: keeps crisp product edges and smooth
+  gradients while producing much smaller files that download quickly. Lowering
+  quality shrinks files further at the cost of visible compression artifacts
+  around text or sharp logo edges.
+- **Output as PNG (lossless)**: avoids all re-compression artifacts and
+  preserves alpha transparency, at the cost of significantly larger files and
+  slower downloads — especially for photographic product shots.
+
+## Why batches exist
+
+Processing in batches of 5–25 images gives you **progress feedback and
+review/preview checkpoints**, **not extra speed**. Images inside a batch are still
+processed sequentially one at a time on the server so memory stays flat and
+predictable for every user.
 
 ## Technology stack
 
-Python, Pillow (image processing), Streamlit (UI), pathlib (files), zipfile
-(ZIP download), Pytest (tests). No API keys, no cloud services.
+Python, Pillow (image processing), Streamlit (UI), `pathlib`, `zipfile`, and
+Pytest. No external APIs or databases required.
 
 ## Project structure
 
 ```
 bulk-image-logo-tool/
-├── app.py                      Streamlit user interface
+├── app.py                              Streamlit user interface
 ├── requirements.txt
 ├── README.md
 ├── pytest.ini
 ├── .gitignore
-├── .streamlit/config.toml      Upload size limit, no usage statistics
+├── .streamlit/config.toml              Upload size limit (20 MB), no stats
 ├── image_processor/
 │   ├── __init__.py
-│   ├── processor.py            add_logo_to_image(), placement maths, settings
-│   ├── logo_utils.py           load_logo(), trim_transparent()
-│   └── batch_processor.py      batching, unique file names, progress, ZIP
+│   ├── config.py                       All hosting, batch, and quality limits
+│   ├── processor.py                    Placement, auto-shrink, metadata, saving
+│   ├── logo_utils.py                   load_logo(), trim_transparent()
+│   ├── batch_processor.py              Batching, unique filenames, disk ZIP
+│   ├── session_storage.py              Isolated temp folders & stale sweep
+│   └── validation.py                   Pre-load upload size & pixel checks
 ├── tests/
 │   ├── conftest.py
 │   ├── test_processor.py
-│   └── test_batch_processor.py
-├── scripts/verify_batches.py   End-to-end check with 10 and 25 sample images
-└── output_images/              Results (one sub-folder per run)
+│   ├── test_batch_processor.py
+│   ├── test_config_and_session.py
+│   └── test_app_ui.py                  Streamlit AppTest UI tests
+└── scripts/verify_batches.py           End-to-end placement verification
 ```
 
-The image-processing package has no dependency on Streamlit and can be used on
+The `image_processor` package has no dependency on Streamlit and can be used on
 its own.
 
 ## Requirements
 
-- Windows 10 or 11
-- Python 3.10 or newer (3.11-3.13 recommended). Install it from https://www.python.org/downloads/
-  and tick **Add python.exe to PATH** in the installer.
+- Windows 10/11, macOS, or Linux
+- Python 3.10 or newer (3.11–3.14 recommended)
 
-Check your version:
+## Setup & launch locally
 
-```
-python --version
-```
-
-## Setup (Windows)
-
-Open **Command Prompt** or **PowerShell**, then:
-
-```
-cd path\to\bulk-image-logo-tool
+```bash
+cd bulk-image-logo-tool
 python -m venv venv
-venv\Scripts\activate
+# Windows PowerShell:
+venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source venv/bin/activate
+
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-```
-
-If PowerShell refuses to run `activate`, run this once and try again:
-
-```
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-```
-
-## Launch the application
-
-```
-venv\Scripts\activate
 streamlit run app.py
 ```
 
-Your browser opens at http://localhost:8501. Press `Ctrl+C` in the terminal to stop.
+Open http://localhost:8501 in your browser. Press `Ctrl+C` in the terminal to stop.
 
-## How to use it
+## Deploying on Streamlit Community Cloud
 
-1. **Upload the logo.** In section 1, click *Browse files* and pick your logo. A
-   preview appears. You only do this once.
-2. **Select product images.** In section 2, click *Browse files* and select all
-   your product images (hold `Ctrl` or `Shift` to select several, or drag them in).
-   The page shows the total count and the batches, for example
-   *Batch 2 of 4 (images 11-20)*. Use the drop-down to see thumbnails for each batch.
-3. **Choose placement settings** in the left sidebar. The preview in section 3
-   updates immediately; pick a different sample image from the drop-down to check
-   portrait, landscape and square pictures.
-4. **Click *Process images*.** The app works through the batches of 10 and shows
-   the current batch, images processed, a progress bar, and the success and
-   failed counts.
-5. **Download.** Click *Download all processed images (ZIP)*. The same files are
-   saved in `output_images\run_YYYYMMDD_HHMMSS\`. Each run gets its own folder, so
-   earlier results are never overwritten. A gallery of the finished images is
-   shown below the download button.
+1. Push the `bulk-image-logo-tool` folder (containing `app.py`,
+   `requirements.txt`, `.streamlit/config.toml`, and `image_processor/`) to a
+   GitHub repository.
+2. Sign in to [share.streamlit.io](https://share.streamlit.io/) and click
+   **Create app** (or **New app**).
+3. Select your repository, branch, and set **Main file path** to `app.py` (or
+   `bulk-image-logo-tool/app.py` if the repo holds the parent folder).
+4. Keep `.streamlit/config.toml` committed so `server.maxUploadSize = 20` matches
+   `MAX_IMAGE_SIZE_MB = 20` in `image_processor/config.py`.
+5. Deploy! No secrets or environment variables are required. Each visitor gets
+   an isolated temporary directory under the container's `/tmp`, which is
+   deleted on **Start next batch** and swept automatically after
+   `STALE_SESSION_MAX_AGE_HOURS` (4 hours by default).
+6. To tune limits for your hosting tier, edit `image_processor/config.py` (and
+   keep `server.maxUploadSize` in `.streamlit/config.toml` synced with
+   `MAX_IMAGE_SIZE_MB`).
 
-## How batch processing works
+## How to use the app
 
-- The selected images are split into consecutive groups of 10; the last group
-  holds the remainder.
-- Images are processed one after another using a single immutable settings
-  object and a single logo, so the settings cannot differ between images.
-- Logo width is a percentage of each image's own width and padding is a
-  percentage of each image's width/height, so the logo looks proportionally
-  identical on small and large photos.
-- If an image cannot be read (corrupt file, wrong format), it is listed under
-  *Failed images* and the run continues.
-- The preview uses a downscaled copy of the sample image for speed; the final
-  files are processed at full resolution with the same percentages.
+1. **Adjust batch and placement settings** in the left sidebar (batch size 5–25,
+   position, size, opacity, equal width-referenced padding, optional background
+   box, JPEG/WebP quality or lossless PNG, and logo margin trimming).
+2. **Upload your logo** in section 1 (up to 5 MB). Only the logo preview is shown.
+3. **Upload product images** in section 2 (up to your chosen batch size; extra
+   or over-limit files are blocked with a clear warning). Only the count is shown.
+4. **Click *Preview first 5*** to write the batch to your session temp folder,
+   clear the uploader RAM buffer, and preview the first 5 results. Tweak
+   settings and click **Preview first 5** again to replace the preview.
+5. **Click *Process batch*** to process all staged images one by one straight to
+   disk with live progress.
+6. **Review results & download**:
+   - Inspect the first 5 output previews, the Total / Succeeded / Failed summary,
+     and the failed-files table (if any).
+   - Expand **Download images** to download individual files (paged 5 at a time).
+   - Click **Prepare ZIP** under **Download as ZIP** to create the archive on
+     disk and download it.
+7. **Click *Start next batch*** to delete the temporary session folder, reset the
+   uploader, and clear results while keeping your logo and sidebar settings.
 
 ## Run the automated tests
 
-```
-venv\Scripts\activate
+```bash
 python -m pytest -v
 ```
 
-Optional end-to-end check with generated sample images (10 images in 1 batch, and
-25 images in batches of 10, 10 and 5; confirms identical logo size and position):
+Optional end-to-end check script:
 
+```bash
+python scripts/verify_batches.py
 ```
-python scripts\verify_batches.py
-```
-
-Sample files are written to `sample_images\` so you can open and inspect them.
-
-## Using the processing code without the UI
-
-```python
-from image_processor import ImageSource, LogoSettings, load_logo, process_all
-from pathlib import Path
-
-logo = load_logo("my_logo.png")
-settings = LogoSettings(position="bottom_right", width_percent=15, opacity_percent=85)
-sources = [ImageSource(p) for p in Path("photos").glob("*.jpg")]
-report = process_all(sources, logo, settings, "output_images/my_run")
-print(report.success_count, report.failed_count)
-```
-
-## Troubleshooting
-
-| Problem | Fix |
-|---|---|
-| `python` is not recognised | Reinstall Python and tick *Add python.exe to PATH*, or use `py -m venv venv` and `py -m pip ...`. |
-| `streamlit` is not recognised | Activate the virtual environment first (`venv\Scripts\activate`), then run `python -m streamlit run app.py`. |
-| PowerShell blocks `activate` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or use Command Prompt. |
-| Browser does not open | Open http://localhost:8501 manually. If the port is busy: `streamlit run app.py --server.port 8502`. |
-| Upload fails for very large files | Raise `maxUploadSize` (MB) in `.streamlit\config.toml`. |
-| Logo has a lot of empty space around it | Keep *Trim empty margins around the logo* ticked in the sidebar. |
-| Logo has a white box around it | The logo file has an opaque white background. Use a PNG with a transparent background. |
-| An image is listed as failed | The file is damaged or not a real image. Re-export it and run again. |
-| `ModuleNotFoundError: image_processor` | Run commands from the project folder (the one containing `app.py`). |
-| Preview looks slightly softer than the result | The preview is downscaled; the saved images are full resolution. |

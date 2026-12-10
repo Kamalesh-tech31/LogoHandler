@@ -1,6 +1,6 @@
 [server]
-# Allow large product photos (value in MB, per file).
-maxUploadSize = 500
+# Matches image_processor.config.MAX_IMAGE_SIZE_MB (20 MB per file).
+maxUploadSize = 20
 
 [browser]
 gatherUsageStats = false
